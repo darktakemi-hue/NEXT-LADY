@@ -1,0 +1,6 @@
+{
+  "name": "Next Lady",
+  "description": "Plataforma premium e moderna de salão feminino com agendamentos, feed social, chatbot de IA e dashboard financeiro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

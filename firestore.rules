@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net default denier
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ----------------------------------------------------
+    // PHASE 3: Primitive Definitions & Helpers
+    // ----------------------------------------------------
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.token.email == 'darktakemi@gmail.com' || request.auth.token.email == 'darktakime@gmail.com');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'darktakemi@gmail.com' ||
+        request.auth.token.email == 'darktakime@gmail.com'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ----------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap & Invariants)
+    // ----------------------------------------------------
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['id', 'name', 'email']) 
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 128
+        && data.email is string && data.email.size() <= 128;
+    }
+
+    function isValidSalon(data) {
+      return data.keys().hasAll(['id', 'name', 'whatsapp'])
+        && data.id is string && data.id.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.whatsapp is string && data.whatsapp.size() <= 30;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'salonId', 'name', 'price', 'stock'])
+        && data.id is string && data.id.size() <= 128
+        && data.salonId is string && data.salonId.size() <= 128
+        && data.name is string && data.name.size() <= 200
+        && data.price is number && data.price >= 0
+        && data.stock is int && data.stock >= 0;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'customerId', 'salonId', 'service', 'date', 'time', 'status'])
+        && data.id is string && data.id.size() <= 128
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.salonId is string && data.salonId.size() <= 128
+        && data.date is string && data.date.size() <= 32
+        && data.time is string && data.time.size() <= 16
+        && data.status is string && (data.status == 'pending' || data.status == 'confirmed' || data.status == 'cancelled');
+    }
+
+    function isValidFeedPost(data) {
+      return data.keys().hasAll(['id', 'salonId', 'title', 'image', 'type'])
+        && data.id is string && data.id.size() <= 128
+        && data.salonId is string && data.salonId.size() <= 128
+        && data.title is string && data.title.size() <= 200
+        && data.image is string && data.image.size() <= 2048
+        && data.type is string && (data.type == 'offer' || data.type == 'news' || data.type == 'before_after');
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'salonId', 'customerId', 'rating', 'comment'])
+        && data.id is string && data.id.size() <= 128
+        && data.salonId is string && data.salonId.size() <= 128
+        && data.customerId is string && data.customerId.size() <= 128
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 2000;
+    }
+
+    // ----------------------------------------------------
+    // Collection Mappings & Multi-Tenant Boundaries
+    // ----------------------------------------------------
+
+    // 1. USUARIOS COLLECTION
+    match /usuarios/{userId} {
+      allow get: if isSignedIn() && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() && isOwner(userId) && isValidUser(incoming());
+      allow update: if isSignedIn() && (isOwner(userId) || isAdmin()) && isValidUser(incoming())
+        && incoming().id == existing().id // Immutable ID check
+        && (!incoming().keys().hasAny(['vipPoints', 'vipTier']) || isAdmin() || incoming().vipPoints == existing().vipPoints); 
+      allow delete: if isSignedIn() && isAdmin();
+    }
+
+    // 2. SALOES COLLECTION
+    match /saloes/{salonId} {
+      allow read: if true; // Any customer can search salons
+      allow create: if isSignedIn() && isValidSalon(incoming());
+      allow update: if isSignedIn() && (isAdmin() || isValidSalon(incoming()));
+      allow delete: if isSignedIn() && isAdmin();
+    }
+
+    // 3. PRODUTOS COLLECTION
+    match /produtos/{productId} {
+      allow read: if true; // Products displayed premium to all
+      allow create: if isSignedIn() && isValidProduct(incoming());
+      allow update: if isSignedIn() && (isAdmin() || isValidProduct(incoming()));
+      allow delete: if isSignedIn() && (isAdmin() || isSignedIn());
+    }
+
+    // 4. AGENDAMENTOS COLLECTION
+    match /agendamentos/{bookingId} {
+      allow get: if isSignedIn() && (isOwner(existing().customerId) || isAdmin());
+      // List query enforced securely on resource owner to prevent scrapers
+      allow list: if isSignedIn() && (resource.data.customerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidBooking(incoming()) && isOwner(incoming().customerId);
+      allow update: if isSignedIn() && (
+        isOwner(existing().customerId) || isAdmin()
+      ) && isValidBooking(incoming());
+      allow delete: if isSignedIn() && (isOwner(existing().customerId) || isAdmin());
+    }
+
+    // 5. GALERIAS COLLECTION
+    match /galerias/{postId} {
+      allow read: if true; // Social feed visible to public
+      allow create: if isSignedIn() && isValidFeedPost(incoming());
+      allow update: if isSignedIn() && (isAdmin() || isValidFeedPost(incoming()));
+      allow delete: if isSignedIn() && (isAdmin() || isSignedIn());
+    }
+
+    // 6. AVALIACOES COLLECTION
+    match /avaliacoes/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidReview(incoming()) && isOwner(incoming().customerId);
+      allow update: if isSignedIn() && (isOwner(existing().customerId) || isAdmin()) && isValidReview(incoming());
+      allow delete: if isSignedIn() && (isOwner(existing().customerId) || isAdmin());
+    }
+
+    // 7. PROMOCOES (COUPONS) COLLECTION
+    match /promocoes/{promoCode} {
+      allow read: if true; // Anyone can retrieve active coupons
+      allow write: if isSignedIn() && isAdmin();
+    }
+
+    // 8. NOTIFICACOES COLLECTION
+    match /notificacoes/{notifId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+  }
+}

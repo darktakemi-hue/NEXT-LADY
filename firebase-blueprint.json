@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Next Lady Client profile and settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "location": { "type": "string" },
+        "avatar": { "type": "string" },
+        "vipPoints": { "type": "number" },
+        "vipTier": { "type": "string", "enum": ["Classic", "Silver VIP", "Gold VIP", "Platinum Elite"] },
+        "favorites": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email"]
+    },
+    "Salon": {
+      "title": "Salon",
+      "description": "Next Lady Beauty Ateliê metadata and contacts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "location": { "type": "string" },
+        "workingHours": { "type": "string" },
+        "logo": { "type": "string" },
+        "coverBanner": { "type": "string" },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" }
+      },
+      "required": ["id", "name", "whatsapp", "location"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Luxe boutique hair care item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "salonId": { "type": "string" },
+        "name": { "type": "string" },
+        "price": { "type": "number" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "stock": { "type": "number" },
+        "image": { "type": "string" },
+        "isPromoted": { "type": "boolean" },
+        "promoPrice": { "type": "number" }
+      },
+      "required": ["id", "salonId", "name", "price", "stock"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Digital hair salon appointment slot",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "salonId": { "type": "string" },
+        "salonName": { "type": "string" },
+        "service": { "type": "object" },
+        "professional": { "type": "object" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "cancelled"] },
+        "price": { "type": "number" },
+        "couponUsed": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "customerId", "salonId", "service", "date", "time", "status"]
+    },
+    "FeedPost": {
+      "title": "FeedPost",
+      "description": "Interactive beauty visual gallery post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "salonId": { "type": "string" },
+        "salonName": { "type": "string" },
+        "salonLogo": { "type": "string" },
+        "image": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "type": { "type": "string", "enum": ["offer", "news", "before_after"] },
+        "beforeUrl": { "type": "string" },
+        "afterUrl": { "type": "string" },
+        "likes": { "type": "number" },
+        "comments": { "type": "array" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "salonId", "title", "image", "type"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Star rating review comment left by client",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "salonId": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerAvatar": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "salonId", "customerId", "rating", "comment"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Discounts and promotional codes",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "discountPercentage": { "type": "number" },
+        "description": { "type": "string" },
+        "minSpend": { "type": "number" }
+      },
+      "required": ["code", "discountPercentage", "description"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Instant messaging notifications for the client",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["booking", "system", "promo"] },
+        "createdAt": { "type": "string" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["id", "title", "message", "type", "createdAt", "read"]
+    }
+  },
+  "firestore": {
+    "usuarios": {
+      "schema": "User",
+      "description": "Stored user/client private and public parameters"
+    },
+    "saloes": {
+      "schema": "Salon",
+      "description": "Beauty Ateliê settings, profile info, and custom configurations"
+    },
+    "produtos": {
+      "schema": "Product",
+      "description": "Boutique product inventories for sale"
+    },
+    "agendamentos": {
+      "schema": "Booking",
+      "description": "Luxe salon calendar bookings and time reservations"
+    },
+    "galerias": {
+      "schema": "FeedPost",
+      "description": "Next Lady social feed and visual look before-after portfolio"
+    },
+    "avaliacoes": {
+      "schema": "Review",
+      "description": "Customer feedback reviews with ratings"
+    },
+    "promocoes": {
+      "schema": "Coupon",
+      "description": "Promotional discounts code lookup registry"
+    },
+    "notificacoes": {
+      "schema": "Notification",
+      "description": "Real-time updates delivered inside the application frame"
+    }
+  }
+}
